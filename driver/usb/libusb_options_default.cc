@@ -11,6 +11,8 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
+//
+// This file was modified in 2026 for an unofficial Windows build (LiteRT 2.5.0).
 
 #include "driver/usb/libusb_options.h"
 
@@ -21,6 +23,10 @@ namespace driver {
 // The implementation of SetLibUsbOptions for the default platform
 // is a no-op. On other platforms, this may do something of interest.
 int SetLibUsbOptions(libusb_context* context) { return LIBUSB_SUCCESS; }
+
+bool NeedsExternalRestart() { return false; }
+
+bool RestartDfuDevice() { return false; }
 
 }  // namespace driver
 }  // namespace darwinn

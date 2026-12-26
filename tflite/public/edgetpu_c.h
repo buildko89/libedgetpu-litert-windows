@@ -1,3 +1,4 @@
+// This file was modified in 2026 for an unofficial Windows build (LiteRT 2.5.0).
 /*
 Copyright 2019 Google LLC
 
@@ -55,7 +56,7 @@ limitations under the License.
 #ifndef TFLITE_PUBLIC_EDGETPU_C_H_
 #define TFLITE_PUBLIC_EDGETPU_C_H_
 
-#include "tensorflow/lite/c/common.h"
+#include "tflite/core/c/common.h"
 
 #if defined(_WIN32)
 #ifdef EDGETPU_COMPILE_LIBRARY

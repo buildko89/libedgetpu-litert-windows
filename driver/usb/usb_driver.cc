@@ -11,6 +11,8 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
+//
+// This file was modified in 2026 for an unofficial Windows build (LiteRT 2.5.0).
 
 #include "driver/usb/usb_driver.h"
 
@@ -33,6 +35,7 @@
 #include "driver/single_tpu_request.h"
 #include "driver/top_level_handler.h"
 #include "driver/tpu_request.h"
+#include "driver/usb/libusb_options.h"
 #include "driver/usb/usb_dfu_util.h"
 #include "driver/usb/usb_latest_firmware.h"
 #include "driver/usb/usb_ml_commands.h"
@@ -1467,11 +1470,18 @@ Status UsbDriver::PrepareUsbDevice() {
         return FailedPreconditionError("Unrecognized operating mode");
     }
 
-    RETURN_IF_ERROR(UsbUpdateDfuDevice(
+    const Status dfu_status = UsbUpdateDfuDevice(
         dfu_device.get(),
         UsbDeviceInterface::ConstBuffer(
             reinterpret_cast<const uint8*>(dfu_firmware), dfu_firmware_size),
-        /*skip_verify＝*/ false));
+        /*skip_verify=*/false);
+    if (!dfu_status.ok()) {
+      if (!NeedsExternalRestart()) return dfu_status;
+      // A device that already holds the firmware, but has not re-enumerated
+      // yet, rejects another download. A restart is all it needs.
+      LOG(WARNING) << "Firmware download failed, trying a restart: "
+                   << dfu_status.message();
+    }
   }
 
   VLOG(7) << "Resetting device";
@@ -1479,7 +1489,36 @@ Status UsbDriver::PrepareUsbDevice() {
   RETURN_IF_ERROR(
       dfu_device->Close(UsbDfuCommands::CloseAction::kGracefulPortReset));
 
+  if (NeedsExternalRestart()) {
+    RETURN_IF_ERROR(RestartAndWaitForAppMode());
+  }
+
   return OpenMlUsbDevice();
+}
+
+Status UsbDriver::RestartAndWaitForAppMode() {
+  if (!RestartDfuDevice()) {
+    LOG(ERROR) << "Could not start the scheduled task CoralUsbRestart. Run "
+                  "install_restart_task.ps1 once.";
+    return FailedPreconditionError("CoralUsbRestart task is not available");
+  }
+  // Do not hold the device while Windows restarts it: open it only briefly.
+  constexpr int kMaxChecks = 10;
+  for (int i = 0; i < kMaxChecks; ++i) {
+    Microsleep(1500 * 1000);
+    auto device_or_error = device_factory_();
+    if (!device_or_error.ok()) continue;
+    UsbStandardCommands device(std::move(device_or_error.ValueOrDie()),
+                               options_.usb_timeout_millis);
+    auto descriptor_or_error = device.GetDeviceDescriptor();
+    const bool app_mode =
+        descriptor_or_error.ok() &&
+        descriptor_or_error.ValueOrDie().vendor_id == kTargetAppVendorId &&
+        descriptor_or_error.ValueOrDie().product_id == kTargetAppProductId;
+    device.Close(UsbDeviceInterface::CloseAction::kNoReset).IgnoreError();
+    if (app_mode) return Status();  // OK
+  }
+  return DeadlineExceededError("Device did not leave DFU mode");
 }
 
 Status UsbDriver::DoOpen(bool debug_mode) {
@@ -1560,6 +1599,11 @@ Status UsbDriver::DoOpen(bool debug_mode) {
   RETURN_IF_ERROR(top_level_handler_->EnableHardwareClockGate());
 
   RETURN_IF_ERROR(InitializeChip());
+
+  // Added: drop events and outputs left by a killed process, before the chip
+  // runs and before the worker thread starts to read.
+  usb_device_->DrainInEndpoints();
+
   if (!debug_mode) {
     // Move all subsystems to Run state.
     RETURN_IF_ERROR(run_controller_->DoRunControl(RunControl::kMoveToRun));

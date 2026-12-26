@@ -11,6 +11,8 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
+//
+// This file was modified in 2026 for an unofficial Windows build (LiteRT 2.5.0).
 
 #include "tflite/custom_op.h"
 
@@ -25,7 +27,7 @@
 #include "port/stringprintf.h"
 #include "tflite/custom_op_data.h"
 #include "tflite/public/edgetpu.h"
-#include "tensorflow/lite/context.h"
+#include "tflite/context.h"
 
 #define RETURN_IF_NOT_EQ(a, b)                                                 \
   do {                                                                         \

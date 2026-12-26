@@ -11,6 +11,8 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
+//
+// This file was modified in 2026 for an unofficial Windows build (LiteRT 2.5.0).
 
 #include "driver/usb/usb_ml_commands.h"
 
@@ -225,6 +227,35 @@ Status UsbMlCommands::WriteHeader(DescriptorTag tag, uint32_t length) {
   std::vector<uint8_t> header_packet = PrepareHeader(tag, length);
   return BulkOutTransfer(kSingleBulkOutEndpoint, ConstBuffer(header_packet),
                          __func__);
+}
+
+size_t UsbMlCommands::DrainInEndpoints() {
+  constexpr UsbDeviceInterface::TimeoutMillis kDrainTimeoutMillis = 10;
+  constexpr int kMaxReadsPerEndpoint = 1024;
+  std::vector<uint8_t> buffer(16 * 1024);
+  size_t total = 0;
+  for (const uint8_t endpoint : {kBulkInEndpoint, kEventInEndpoint}) {
+    for (int i = 0; i < kMaxReadsPerEndpoint; ++i) {
+      size_t num_bytes = 0;
+      const Status status = device_->BulkInTransfer(
+          endpoint, MutableBuffer(buffer.data(), buffer.size()), &num_bytes,
+          kDrainTimeoutMillis, __func__);
+      total += num_bytes;
+      // A timeout means that nothing is left.
+      if (!status.ok() || num_bytes == 0) break;
+    }
+  }
+  size_t num_bytes = 0;
+  if (device_
+          ->InterruptInTransfer(
+              kInterruptInEndpoint,
+              MutableBuffer(buffer.data(), kInterruptRawDataSizeInBytes),
+              &num_bytes, kDrainTimeoutMillis, __func__)
+          .ok()) {
+    total += num_bytes;
+  }
+  VLOG(1) << StringPrintf("%s discarded %zu bytes", __func__, total);
+  return total;
 }
 
 Status UsbMlCommands::AsyncReadEvent(const EventInDone& callback) {

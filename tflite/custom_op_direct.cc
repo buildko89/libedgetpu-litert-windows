@@ -11,6 +11,8 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
+//
+// This file was modified in 2026 for an unofficial Windows build (LiteRT 2.5.0).
 
 #include <algorithm>
 #include <utility>
@@ -28,7 +30,7 @@
 #include "tflite/edgetpu_context_direct.h"
 #include "tflite/edgetpu_manager_direct.h"
 #include "tflite/public/edgetpu.h"
-#include "tensorflow/lite/context.h"
+#include "tflite/context.h"
 
 namespace platforms {
 namespace darwinn {

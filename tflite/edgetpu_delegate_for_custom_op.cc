@@ -11,6 +11,8 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
+//
+// This file was modified in 2026 for an unofficial Windows build (LiteRT 2.5.0).
 
 #include "tflite/edgetpu_delegate_for_custom_op.h"
 
@@ -19,11 +21,9 @@
 
 #include "port/logging.h"
 #include "tflite/public/edgetpu.h"
-#include "tensorflow/lite/builtin_op_data.h"
-#include "tensorflow/lite/context_util.h"
-#include "tensorflow/lite/util.h"
+#include "tflite/builtin_op_data.h"
+#include "tflite/context_util.h"
 
-using tflite::ConvertVectorToTfLiteIntArray;
 using tflite::TfLiteIntArrayView;
 
 namespace platforms {
@@ -80,7 +80,8 @@ TfLiteStatus PrepareImpl(TfLiteContext* context, TfLiteDelegate* delegate) {
   registration.version = kDelegateVersion;
 
   for (int node_index : edgetpu_nodes) {
-    TfLiteIntArray* nodes = ConvertVectorToTfLiteIntArray({node_index});
+    TfLiteIntArray* nodes = TfLiteIntArrayCreate(1);
+    nodes->data[0] = node_index;
     context->ReplaceNodeSubsetsWithDelegateKernels(
         context, registration, nodes, delegate);
     TfLiteIntArrayFree(nodes);

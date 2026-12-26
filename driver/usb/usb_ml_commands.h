@@ -11,6 +11,8 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
+//
+// This file was modified in 2026 for an unofficial Windows build (LiteRT 2.5.0).
 
 #ifndef DARWINN_DRIVER_USB_USB_ML_COMMANDS_H_
 #define DARWINN_DRIVER_USB_USB_ML_COMMANDS_H_
@@ -78,6 +80,11 @@ class UsbMlCommands : public UsbStandardCommands {
 
   // Interrupt in endpoint id used for interrupt stream.
   static constexpr uint8_t kInterruptInEndpoint = 3;
+
+  // Added: discards data left in the IN endpoints by a previous host process
+  // that was killed in the middle of an inference. Must be called while no
+  // asynchronous transfer is pending. Returns the number of bytes discarded.
+  size_t DrainInEndpoints();
 
   // Constructs a new object from pointer to an USB device.
   UsbMlCommands(std::unique_ptr<UsbDeviceInterface> device,

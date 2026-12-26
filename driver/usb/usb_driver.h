@@ -11,6 +11,8 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
+//
+// This file was modified in 2026 for an unofficial Windows build (LiteRT 2.5.0).
 
 #ifndef DARWINN_DRIVER_USB_USB_DRIVER_H_
 #define DARWINN_DRIVER_USB_USB_DRIVER_H_
@@ -293,6 +295,10 @@ class UsbDriver : public Driver {
 
   // Prepares USB device with resets and DFU according to options_.
   Status PrepareUsbDevice();
+
+  // Added: restarts the device after a firmware download through Windows and
+  // waits until it is in application mode.
+  Status RestartAndWaitForAppMode();
 
   // Creates a UsbMlCommands and assigns it to usb_device_, with timed retry.
   Status OpenMlUsbDevice();

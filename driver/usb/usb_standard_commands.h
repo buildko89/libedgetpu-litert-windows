@@ -11,6 +11,8 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
+//
+// This file was modified in 2026 for an unofficial Windows build (LiteRT 2.5.0).
 
 #ifndef DARWINN_DRIVER_USB_USB_STANDARD_COMMANDS_H_
 #define DARWINN_DRIVER_USB_USB_STANDARD_COMMANDS_H_
@@ -260,7 +262,7 @@ class UsbStandardCommands {
     return default_timeout_msec_;
   }
 
- private:
+ protected:
   std::unique_ptr<UsbDeviceInterface> device_;
   const TimeoutMillis default_timeout_msec_;
 };

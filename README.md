@@ -1,118 +1,99 @@
-# Edge TPU runtime library (libedgetpu)
+# libedgetpu for LiteRT on Windows (unofficial)
 
-This repo contains the source code for the userspace
-level runtime driver for [Coral devices](https://coral.ai/products).
-This software is distributed in the binary form at [coral.ai/software](https://coral.ai/software/).
+[日本語](README.ja.md)
 
-## Building
+A modified build of [google-coral/libedgetpu](https://github.com/google-coral/libedgetpu) that runs the **Coral USB Accelerator** on **Windows 11** with **LiteRT 2.5.0** and current Python versions. It uses WinUSB, so UsbDk is not needed.
 
-There are three ways to build libedgetpu:
+> **This is not a Google product.** It is an unofficial build, not made, endorsed or supported by Google. It comes without any warranty.
 
-* Docker + Bazel: Compatible with Linux, MacOS and Windows (via Dockerfile.windows and build.bat), this method ensures a known-good build enviroment and pulls all external depedencies needed.
-* Bazel: Supports Linux, macOS, and Windows (via build.bat). A proper enviroment setup is required before using this technique.
-* Makefile: Supporting only Linux and Native builds, this strategy is pure Makefile and doesn't require Bazel or external dependencies to be pulled at runtime.
+## Why
 
-### Bazel + Docker [Recommended]
-
-For Debian/Ubuntu, install the following libraries:
-```
-$ sudo apt install docker.io devscripts
-```
-
-Build Linux binaries inside Docker container (works on Linux and macOS):
-```
-DOCKER_CPUS="k8" DOCKER_IMAGE="ubuntu:22.04" DOCKER_TARGETS=libedgetpu make docker-build
-DOCKER_CPUS="armv7a aarch64" DOCKER_IMAGE="debian:bookworm" DOCKER_TARGETS=libedgetpu make docker-build
-```
-
-All built binaries go to the `out` directory. Note that the bazel-* are not copied to the host from the Docker container.
-
-To package a Debian deb for `arm64`,`armhf`,`amd64` respectively:
-```
-debuild -us -uc -tc -b -a arm64 -d
-debuild -us -uc -tc -b -a armhf -d
-debuild -us -uc -tc -b -a amd64 -d
-```
-
-### Bazel
-The version of `bazel` needs to be the same as that recommended for the corresponding version of tensorflow. For example, it requires `Bazel 6.5.0` to compile TF 2.16.1.
-
-Current version of tensorflow supported is `2.16.1`.
-
-Build native binaries on Linux and macOS:
-```
-$ make
-```
-
-Required libraries for Linux:
+With the original Windows runtime (2021), LiteRT 2.5.0 loads `edgetpu.dll`, but inference fails:
 
 ```
-$ sudo apt install python3-dev
+RuntimeError: Encountered an unresolved custom op. ... (EdgeTpuDelegateForCustomOp) failed to invoke.
 ```
 
-Build native binaries on Windows:
-```
-$ build.bat
+Two C structures shared by LiteRT and the DLL have grown since then (`TfLiteRegistration` from 64 to 88 bytes, `TfLiteDelegate` from 48 to 56 bytes). This project builds the DLL against the LiteRT 2.5.0 headers.
+
+## Tested with
+
+| Item | Version |
+|---|---|
+| OS | Windows 11 Pro (x64) |
+| Python / LiteRT | 3.14.10 / `ai-edge-litert` 2.5.0 |
+| Device | One Coral USB Accelerator |
+| Model | MobileNetV2 224x224, quantized |
+| Result | Output identical to the original runtime (20 inputs), median about 4.3 ms |
+
+Other LiteRT versions, PCIe / M.2 devices and several accelerators at once are not tested.
+
+## Install
+
+1. **Python package**: `pip install ai-edge-litert==2.5.0 numpy`. Keep this version: the DLL is built for it.
+2. **WinUSB driver** (administrator, once per PC). It is not included here. Get it from the original repository:
+   ```powershell
+   git clone https://github.com/google-coral/libedgetpu.git
+   pnputil /add-driver "libedgetpu\coral_accelerator_windows\Coral_USB_Accelerator*.inf" /install
+   ```
+3. **Restart task** (administrator, once per PC and user). Download the zip from [Releases](../../releases), extract it, and run this in its folder:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File windows\install_restart_task.ps1
+   ```
+   After it is plugged in, the device needs a firmware download and then a restart, and with WinUSB the restart needs administrator rights. The script registers the task `CoralUsbRestart`, which only runs `pnputil /restart-device` for a Coral in DFU mode (`1A6E:089A`). `edgetpu.dll` starts it when needed. Remove it with `-Uninstall`.
+4. **Check** (normal user):
+   ```powershell
+   python windows\check_coral.py .
+   ```
+   The first run downloads a test model from [google-coral/test_data](https://github.com/google-coral/test_data). `OK` at the end means that it works.
+
+## Use
+
+```python
+import os
+from ai_edge_litert.interpreter import Interpreter, load_delegate
+
+DLL = r"C:\path\to\extracted\zip"
+os.add_dll_directory(DLL)  # so that libusb-1.0.dll is found
+coral = load_delegate(os.path.join(DLL, "edgetpu.dll"), {"device": "usb"})
+it = Interpreter("model_edgetpu.tflite", experimental_delegates=[coral])
+it.allocate_tensors()
 ```
 
-Cross-compile for ARMv7-A (32 bit), and ARMv8-A (64 bit) on Linux:
-```
-$ CPU=armv7a make
-$ CPU=aarch64 make
+- The model must be compiled with the Edge TPU Compiler.
+- Opening takes about 2 seconds, or about 5 seconds right after plugging in. Open it once and keep it open.
+- Only one program can use a device at a time.
+
+## Build
+
+Needs Visual Studio 2022 (C++), CMake 3.24 or later, git and a network connection.
+
+```powershell
+.\build_windows.ps1
 ```
 
-To package a Debian deb:
-```
-debuild -us -uc -tc -b
-```
-NOTE for MacOS: Compilation with MacOS fails. Two requirements:
-- install `flatbuffers` (via macports)
-- after failure in compilation, add the following line to the temporary file that is created by bazel in `/var/tmp/_bazl_xxxxx/xxxxxxxxxxxxx/external/local_config_cc/BUILD` line 48:
-```
-"darwin_x86_64": ":cc-compiler-darwin",
-```
-Repeat compilation.
+The result is in `build\Release`. The clock is the standard one (`THROTTLE_EDGE_TPU=ON`).
 
-### Makefile
+## Changes from the original
 
-If only building for native systems, it is possible to significantly reduce the complexity of the build by removing Bazel (and Docker). This simple approach builds only what is needed, removes build-time depenency fetching, increases the speed, and uses upstream Debian packages.
+The first commit is google-coral/libedgetpu `e35aed1` without `coral_accelerator_windows/` (it contains Microsoft DLLs). Compare it with the following commits to see every change.
 
-To prepare your system, you'll need the following packages (both available on Debian Bookworm, Bullseye or Buster-Backports):
-```
-sudo apt install libabsl-dev libflatbuffers-dev
-```
+| Part | Change |
+|---|---|
+| `tflite/` | Uses the LiteRT 2.5.0 headers (`third_party/litert`, unmodified copies) |
+| `driver/usb/libusb_options*` | WinUSB by default. Set `EDGETPU_USB_BACKEND=usbdk` for UsbDk |
+| `driver/usb/usb_driver.*` | Restarts the device through the task after the firmware download |
+| `driver/usb/usb_ml_commands.*` | Discards data left by a program that was killed during inference |
+| `CMakeLists.txt`, `build_windows.ps1` | CMake build for Windows, without Bazel |
 
-Next, you'll need to clone the [Tensorflow Repo](https://github.com/tensorflow/tensorflow) at the desired checkout (using TF head isn't advised). If you are planning to use libcoral or pycoral libraries, this should match the ones in those repos' WORKSPACE files. For example, if you are using TF2.15, we can check that [tag in the TF Repo](https://github.com/tensorflow/tensorflow/tree/r2.15) get the latest commit for that stable release and then checkout that address:
-```
-git clone https://github.com/tensorflow/tensorflow
-git checkout v2.16.1
-```
+The firmware is unchanged. The Bazel, Makefile, Docker and Debian files, and the original [README](README.upstream.md), are kept for reference. They are not maintained here and do not work with these changes.
 
-To build the library:
-```
-TFROOT=<Directory of Tensorflow> make -f makefile_build/Makefile -j$(nproc) libedgetpu
-```
+## Heat
 
-## Support
-
-If you have question, comments or requests concerning this library, please
-reach out to coral-support@google.com.
+The device can get hot. The original README says that it is intended for an ambient temperature of 35°C or less at the reduced clock, and 25°C or less at the maximum clock. See the [warning](README.upstream.md#warning).
 
 ## License
 
-[Apache License 2.0](LICENSE)
+[Apache License 2.0](LICENSE), as the original. Modified files say so in their header. The DLL contains abseil, flatbuffers and LiteRT code (Apache-2.0). `libusb-1.0.dll` is the unmodified official binary of [libusb 1.0.30](https://github.com/libusb/libusb/releases/tag/v1.0.30) (LGPL-2.1). License texts are in [`licenses/`](licenses).
 
-## Warning
-
-If you're using the Coral USB Accelerator, it may heat up during operation, depending
-on the computation workloads and operating frequency. Touching the metal part of the USB
-Accelerator after it has been operating for an extended period of time may lead to discomfort
-and/or skin burns. As such, if you enable the Edge TPU runtime using the maximum operating
-frequency, the USB Accelerator should be operated at an ambient temperature of 25°C or less.
-Alternatively, if you enable the Edge TPU runtime using the reduced operating frequency, then
-the device is intended to safely operate at an ambient temperature of 35°C or less.
-
-Google does not accept any responsibility for any loss or damage if the device
-is operated outside of the recommended ambient temperature range.
-
-Note: This issue affects only USB-based Coral devices, and is irrelevant for PCIe devices.
+Coral and Google are trademarks of Google LLC.

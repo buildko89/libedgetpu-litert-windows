@@ -1,3 +1,4 @@
+// This file was modified in 2026 for an unofficial Windows build (LiteRT 2.5.0).
 /*
 Copyright 2018 Google LLC
 
@@ -29,7 +30,7 @@ limitations under the License.
 #include <unordered_map>
 #include <vector>
 
-#include "tensorflow/lite/context.h"
+#include "tflite/context.h"
 
 #if defined(_WIN32)
 #ifdef EDGETPU_COMPILE_LIBRARY

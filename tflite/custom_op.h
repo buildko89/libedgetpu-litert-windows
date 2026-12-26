@@ -11,13 +11,15 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
+//
+// This file was modified in 2026 for an unofficial Windows build (LiteRT 2.5.0).
 
 #ifndef DARWINN_TFLITE_CUSTOM_OP_H_
 #define DARWINN_TFLITE_CUSTOM_OP_H_
 
 #include "driver/package_registry.h"
 #include "tflite/custom_op_data.h"
-#include "tensorflow/lite/context.h"
+#include "tflite/context.h"
 
 namespace platforms {
 namespace darwinn {

@@ -11,13 +11,15 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
+//
+// This file was modified in 2026 for an unofficial Windows build (LiteRT 2.5.0).
 
 #include "absl/strings/match.h"
 #include "absl/strings/numbers.h"
 #include "absl/types/optional.h"
 #include "tflite/edgetpu_delegate_for_custom_op.h"
 #include "tflite/public/edgetpu.h"
-#include "tensorflow/lite/builtin_op_data.h"
+#include "tflite/builtin_op_data.h"
 
 namespace {
 
